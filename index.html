@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TapCuan - Penghasil Uang</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        /* Animasi Koin Utama */
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 25px rgba(250, 204, 21, 0.4), inset 0 0 15px rgba(254, 240, 138, 0.6); }
+            50% { box-shadow: 0 0 45px rgba(250, 204, 21, 0.7), inset 0 0 25px rgba(254, 240, 138, 0.8); }
+        }
+
+        .coin-btn {
+            background: radial-gradient(circle at 30% 30%, #fde047, #eab308, #ca8a04);
+            animation: pulse-glow 3s infinite;
+            transition: transform 0.08s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .coin-btn:active {
+            transform: scale(0.90);
+        }
+
+        /* Animasi Teks Melayang saat Tap */
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-90px) scale(1.3);
+            }
+        }
+
+        .floating-text {
+            position: absolute;
+            pointer-events: none;
+            font-weight: 800;
+            color: #fef08a;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+            animation: floatUp 0.75s ease-out forwards;
+            z-index: 50;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between max-w-md mx-auto bg-slate-900 border-x border-slate-800 shadow-2xl relative">
+
+    <!-- Header Saldo -->
+    <header class="p-4 bg-slate-800/80 backdrop-blur-md border-b border-slate-700/80 sticky top-0 z-30">
+        <div class="grid grid-cols-2 gap-3">
+            <!-- Kartu Koin -->
+            <div class="bg-slate-900/90 p-3 rounded-2xl border border-yellow-500/30 flex items-center justify-between shadow-inner">
+                <div>
+                    <p class="text-[11px] text-slate-400 font-medium">Koin Emas</p>
+                    <p id="coin-display" class="text-lg font-extrabold text-yellow-400 tracking-tight">0</p>
+                </div>
+                <div class="w-9 h-9 rounded-full bg-yellow-500/20 flex items-center justify-center text-xl">
+                    🪙
+                </div>
+            </div>
+
+            <!-- Kartu Uang Kertas -->
+            <div class="bg-slate-900/90 p-3 rounded-2xl border border-emerald-500/30 flex items-center justify-between shadow-inner">
+                <div>
+                    <p class="text-[11px] text-slate-400 font-medium">Uang Kertas</p>
+                    <p id="cash-display" class="text-lg font-extrabold text-emerald-400 tracking-tight">Rp 0</p>
+                </div>
+                <div class="w-9 h-9 rounded-full bg-emerald-500/20 flex items-center justify-center text-xl">
+                    💵
+                </div>
+            </div>
+        </div>
+
+        <!-- Bar Level & Progress -->
+        <div class="mt-3 bg-slate-900/70 p-2.5 rounded-xl border border-slate-700/60">
+            <div class="flex justify-between items-center text-xs mb-1.5">
+                <span class="font-bold text-indigo-400">Level <span id="level-display">1</span> / 100</span>
+                <span class="text-slate-400">+<span id="tap-power-display" class="text-yellow-400 font-bold">1</span> Koin / Tap</span>
+            </div>
+            <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                <div id="xp-bar" class="bg-gradient-to-r from-indigo-500 to-purple-500 h-2.5 rounded-full transition-all duration-150" style="width: 0%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                <span>Tap ke level berikutnya</span>
+                <span><span id="xp-current">0</span> / <span id="xp-target">50</span></span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Area Utama (Konten Tab) -->
+    <main class="flex-1 overflow-y-auto p-4 pb-24 relative" id="main-container">
+        
+        <!-- TAB 1: TAP-TAP -->
+        <section id="tab-play" class="h-full flex flex-col items-center justify-between py-2">
+            <!-- Tombol Konversi Cepat -->
+            <div class="w-full bg-gradient-to-r from-emerald-900/60 to-teal-900/60 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between shadow-lg">
+                <div>
+                    <h3 class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Konversi Otomatis</h3>
+                    <p class="text-[11px] text-slate-300 mt-0.5">Tukar semua koinmu menjadi Uang Kertas!</p>
+                </div>
+                <button onclick="convertCoins()" class="bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-lg shadow-emerald-500/20 transition">
+                    Tukar Sekarang
+                </button>
+            </div>
+
+            <!-- Koin Raksasa Tengah -->
+            <div class="my-auto flex flex-col items-center justify-center relative py-6">
+                <button id="tap-button" class="coin-btn w-52 h-52 sm:w-60 sm:h-60 rounded-full border-8 border-yellow-200/80 flex flex-col items-center justify-center relative cursor-pointer select-none shadow-2xl">
+                    <div class="w-40 h-40 sm:w-48 sm:h-48 rounded-full border-2 border-dashed border-yellow-700/50 flex flex-col items-center justify-center">
+                        <span class="text-6xl sm:text-7xl drop-shadow-md">🪙</span>
+                        <span class="mt-2 font-black text-yellow-950 text-lg tracking-wider">TAP!</span>
+                    </div>
+                </button>
+                <p class="text-xs text-slate-400 mt-5 animate-pulse">Ketuk koin tanpa batas untuk mengumpulkan cuan!</p>
+            </div>
+
+            <!-- Panel Auto Miner (Terbuka di 50 Tap, Diaktifkan Manual, Koin Tiap 30 Detik) -->
+            <div class="w-full bg-slate-800/80 border border-indigo-500/30 rounded-2xl p-3.5 mb-2.5 flex items-center justify-between gap-3 shadow-lg">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-xl shrink-0">
+                        ⛏️
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <h4 class="text-xs font-extrabold text-indigo-300 uppercase tracking-wider">Auto Miner</h4>
+                            <span id="miner-status-badge" class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-700 text-slate-300">Terkunci</span>
+                        </div>
+                        <p id="miner-desc" class="text-[11px] text-slate-300 mt-0.5">Terbuka di 50 tap • +Koin tiap 30d</p>
+                    </div>
+                </div>
+                <button id="toggle-miner-btn" onclick="toggleAutoMiner()" class="bg-slate-700 text-slate-400 text-xs font-extrabold px-3.5 py-2 rounded-xl transition shrink-0 cursor-not-allowed">
+                    0/50 Tap
+                </button>
+            </div>
+
+            <!-- Statistik Singkat -->
+            <div class="w-full grid grid-cols-2 gap-2 text-center">
+                <div class="bg-slate-800/50 rounded-xl p-2 border border-slate-700/50">
+                    <span class="text-[10px] text-slate-400 block">Total Ketukan</span>
+                    <span id="total-taps-display" class="text-sm font-bold text-slate-200">0</span>
+                </div>
+                <div class="bg-slate-800/50 rounded-xl p-2 border border-slate-700/50">
+                    <span class="text-[10px] text-slate-400 block">Penyimpanan Otomatis</span>
+                    <span id="autosave-status" class="text-sm font-bold text-emerald-400">Tersimpan ✓</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: TUGAS HARIAN -->
+        <section id="tab-tasks" class="hidden space-y-5">
+            <div>
+                <h2 class="text-lg font-extrabold text-white">Tugas Harian & Misi</h2>
+                <p class="text-xs text-slate-400">Selesaikan misi untuk mendapatkan bonus melimpah.</p>
+            </div>
+
+            <!-- Login 5 Hari -->
+            <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-yellow-400 flex items-center gap-1.5">
+                        <span>📅</span> Login Harian (5 Hari)
+                    </h3>
+                    <span id="daily-cooldown-badge" class="text-[10px] bg-slate-700 px-2 py-0.5 rounded-full text-slate-300 font-semibold">1x per 24 Jam</span>
+                </div>
+                <div class="grid grid-cols-5 gap-2" id="daily-login-grid">
+                    <!-- Diisi oleh JS -->
+                </div>
+            </div>
+
+            <!-- Misi Nonton Iklan -->
+            <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-2xl shrink-0">
+                        🎬
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-bold text-white">Nonton Iklan (<span id="ad-count-display">0</span>/20)</h4>
+                        <p class="text-xs text-yellow-400 font-semibold mt-0.5">+3.210 Koin / iklan</p>
+                    </div>
+                </div>
+                <button id="watch-ad-btn" onclick="watchAd()" class="bg-purple-600 hover:bg-purple-500 active:scale-95 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl transition shrink-0">
+                    Tonton
+                </button>
+            </div>
+
+            <!-- Misi Level -->
+            <div class="space-y-2.5">
+                <h3 class="text-sm font-bold text-slate-300">Misi Pencapaian Level</h3>
+                <div id="level-missions-list" class="space-y-2.5">
+                    <!-- Diisi oleh JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: PENARIKAN TUNAI -->
+        <section id="tab-withdraw" class="hidden space-y-4">
+            <div class="bg-gradient-to-br from-emerald-600 to-teal-800 rounded-2xl p-4 text-white shadow-lg">
+                <p class="text-xs opacity-85">Saldo Uang Kertas Tersedia</p>
+                <h2 id="withdraw-balance-display" class="text-3xl font-black mt-1">Rp 0</h2>
+                <p class="text-[11px] mt-2 bg-black/20 inline-block px-2.5 py-1 rounded-lg">Minimal penarikan Rp 150.000</p>
+            </div>
+
+            <!-- Form Penarikan -->
+            <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 space-y-4">
+                <div>
+                    <label class="text-xs font-bold text-slate-300 block mb-2">1. Pilih Metode Penarikan</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" onclick="selectMethod('DANA')" id="method-DANA" class="method-btn border-2 border-sky-500 bg-sky-500/20 p-3 rounded-xl flex items-center justify-center gap-2 font-extrabold text-sky-400 transition">
+                            <span>💙</span> DANA
+                        </button>
+                        <button type="button" onclick="selectMethod('OVO')" id="method-OVO" class="method-btn border-2 border-slate-700 bg-slate-900/60 p-3 rounded-xl flex items-center justify-center gap-2 font-extrabold text-slate-400 transition">
+                            <span>💜</span> OVO
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-slate-300 block mb-1.5">2. Detail Akun Tujuan</label>
+                    <div class="space-y-2.5">
+                        <input type="text" id="acc-name" placeholder="Nama Lengkap Pemilik Akun" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                        <input type="tel" id="acc-number" placeholder="Nomor Akun / HP (Contoh: 08123456789)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-slate-300 block mb-2">3. Pilih Nominal Penarikan</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="selectAmount(150000)" id="amt-150000" class="amt-btn border-2 border-emerald-500 bg-emerald-500/20 py-2.5 rounded-xl font-extrabold text-xs text-emerald-300 transition">
+                            Rp 150k
+                        </button>
+                        <button type="button" onclick="selectAmount(200000)" id="amt-200000" class="amt-btn border-2 border-slate-700 bg-slate-900/60 py-2.5 rounded-xl font-extrabold text-xs text-slate-400 transition">
+                            Rp 200k
+                        </button>
+                        <button type="button" onclick="selectAmount(500000)" id="amt-500000" class="amt-btn border-2 border-slate-700 bg-slate-900/60 py-2.5 rounded-xl font-extrabold text-xs text-slate-400 transition">
+                            Rp 500k
+                        </button>
+                    </div>
+                </div>
+
+                <button onclick="processWithdraw()" class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-98 text-slate-950 font-black py-3.5 rounded-xl shadow-lg shadow-emerald-500/20 transition text-sm">
+                    TARIK TUNAI SEKARANG
+                </button>
+            </div>
+
+            <!-- Riwayat Penarikan -->
+            <div class="bg-slate-800/60 border border-slate-700/70 rounded-2xl p-4">
+                <h3 class="text-xs font-bold text-slate-300 mb-2.5">Riwayat Penarikan</h3>
+                <div id="withdraw-history" class="space-y-2 text-xs text-slate-400">
+                    <p class="text-center py-2 italic">Belum ada riwayat penarikan.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Navigasi Bawah -->
+    <nav class="bg-slate-800/95 backdrop-blur-md border-t border-slate-700 grid grid-cols-3 py-2 px-2 sticky bottom-0 z-30">
+        <button onclick="switchTab('play')" id="nav-play" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-yellow-400 bg-slate-700/50 transition">
+            <span class="text-xl">🪙</span>
+            <span class="text-[11px] font-bold mt-0.5">Tap Koin</span>
+        </button>
+        <button onclick="switchTab('tasks')" id="nav-tasks" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition relative">
+            <span class="text-xl">📋</span>
+            <span class="text-[11px] font-bold mt-0.5">Tugas</span>
+            <span id="task-badge" class="w-2 h-2 bg-red-500 rounded-full absolute top-1.5 right-7"></span>
+        </button>
+        <button onclick="switchTab('withdraw')" id="nav-withdraw" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+            <span class="text-xl">💸</span>
+            <span class="text-[11px] font-bold mt-0.5">Tarik Tunai</span>
+        </button>
+    </nav>
+
+    <!-- MODAL BONUS PERTAMA KALI -->
+    <div id="welcome-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-800 border-2 border-yellow-500/50 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl transform transition-all">
+            <div class="w-20 h-20 bg-yellow-500/20 rounded-full flex items-center justify-center text-5xl mx-auto mb-4 border border-yellow-400/40">
+                🎁
+            </div>
+            <h2 class="text-xl font-black text-white">Selamat Datang Pemain Baru!</h2>
+            <p class="text-xs text-slate-300 mt-1">Kamu mendapatkan hadiah pengguna baru untuk memulai permainan:</p>
+            
+            <div class="my-5 bg-slate-900/90 rounded-2xl p-4 border border-slate-700 space-y-2">
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-slate-400">Uang Kertas</span>
+                    <span class="font-black text-emerald-400 text-base">+ Rp 50.000</span>
+                </div>
+                <div class="border-t border-slate-800"></div>
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-slate-400">Koin Emas</span>
+                    <span class="font-black text-yellow-400 text-base">+ 50 Koin</span>
+                </div>
+            </div>
+
+            <button onclick="claimWelcomeBonus()" class="w-full bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-slate-950 font-black py-3.5 rounded-xl shadow-lg shadow-yellow-500/20 transition">
+                KLAIM HADIAH SEKARANG
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL NONTON IKLAN -->
+    <div id="ad-modal" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-3xl p-6 max-w-sm w-full text-center">
+            <div class="text-4xl mb-3 animate-bounce">📺</div>
+            <h3 class="text-lg font-extrabold text-white">Menonton Iklan Sponsor...</h3>
+            <p class="text-xs text-slate-400 mt-1">Iklan sedang diputar. Tunggu sebentar untuk klaim 3.210 koin.</p>
+            <div class="w-full bg-slate-900 rounded-full h-3 mt-5 overflow-hidden border border-slate-700">
+                <div id="ad-progress-bar" class="bg-purple-500 h-full transition-all duration-100" style="width: 0%"></div>
+            </div>
+            <p id="ad-timer-text" class="text-xs font-bold text-purple-400 mt-2">3 detik tersisa...</p>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFIKASI CUSTOM (Pengganti Alert) -->
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-sm pointer-events-none flex flex-col gap-2"></div>
+
+    <script>
+        // --- KONSTANTA GAME ---
+        const COOLDOWN_24H = 24 * 60 * 60 * 1000; // 24 jam dalam milidetik
+        const AUTO_MINER_UNLOCK_TAPS = 50; // Syarat minimal tap untuk membuka Auto Miner
+        const AUTO_MINER_INTERVAL_MS = 30 * 1000; // Interval koin masuk otomatis: 30 detik
+
+        const DAILY_REWARDS = [
+            { day: 1, label: 'Hari 1', type: 'cash', amount: 15000, display: 'Rp 15.000', icon: '💵' },
+            { day: 2, label: 'Hari 2', type: 'coin', amount: 2500, display: '2.500 Koin', icon: '🪙' },
+            { day: 3, label: 'Hari 3', type: 'coin', amount: 5000, display: '5.000 Koin', icon: '💰' },
+            { day: 4, label: 'Hari 4', type: 'coin', amount: 10000, display: '10.000 Koin', icon: '👑' },
+            { day: 5, label: 'Hari 5', type: 'coin', amount: 25000, display: 'Kotak Misteri', icon: '🎁', trick: true }
+        ];
+
+        const LEVEL_MISSIONS = [
+            { id: 'lvl5', targetLevel: 5, title: 'Capai Level 5', reward: 5000 },
+            { id: 'lvl9', targetLevel: 9, title: 'Capai Level 9', reward: 15000 },
+            { id: 'lvl14', targetLevel: 14, title: 'Capai Level 14', reward: 35000 }
+        ];
+
+        // --- STATE GAME ---
+        let state = {
+            coins: 0,
+            cash: 0,
+            level: 1,
+            xp: 0,
+            totalTaps: 0,
+            welcomeClaimed: false,
+            loginDay: 1, // Hari yang sedang aktif diklaim (1 - 5)
+            claimedDays: [], // Array hari yang sudah diklaim
+            lastDailyClaimTime: 0, // Timestamp terakhir kali klaim harian (ms)
+            adsWatched: 0,
+            claimedMissions: [], // ['lvl5', 'lvl9', 'lvl14']
+            withdrawHistory: [],
+            savedAccName: '',
+            savedAccNumber: '',
+            savedMethod: 'DANA',
+            autoMinerActive: false
+        };
+
+        let selectedMethod = 'DANA';
+        let selectedAmount = 150000;
+        let isAdPlaying = false;
+        let autoSaveTimer = null;
+        let minerCountdownSec = 30;
+
+        // --- INISIALISASI ---
+        window.onload = function() {
+            loadGame();
+
+            if (!state.welcomeClaimed) {
+                document.getElementById('welcome-modal').classList.remove('hidden');
+            }
+
+            setupTapListener();
+            setupAutoSaveListeners();
+            setupAutoMinerLoop();
+            renderAll();
+
+            // Update countdown timer 24 jam setiap detik
+            setInterval(() => {
+                if (state.lastDailyClaimTime > 0 && state.claimedDays.length < 5) {
+                    const remaining = getDailyCooldownRemaining();
+                    const badge = document.getElementById('daily-cooldown-badge');
+                    if (remaining > 0) {
+                        badge.textContent = `Tunggu ${formatDuration(remaining)}`;
+                        badge.className = 'text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-bold';
+                    } else if (badge.textContent.startsWith('Tunggu')) {
+                        badge.textContent = 'Siap Diklaim!';
+                        badge.className = 'text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold';
+                        renderAll();
+                    }
+                }
+            }, 1000);
+        };
+
+        function setupAutoSaveListeners() {
+            // Simpan otomatis secara berkala setiap 10 detik
+            setInterval(() => {
+                saveGame(true);
+            }, 10000);
+
+            // Simpan otomatis saat pengguna berpindah tab atau menutup halaman
+            window.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') {
+                    saveGame(true);
+                }
+            });
+            window.addEventListener('beforeunload', () => {
+                saveGame(true);
+            });
+
+            // Simpan otomatis input nama & nomor akun saat diketik
+            const nameInput = document.getElementById('acc-name');
+            const numInput = document.getElementById('acc-number');
+            if (nameInput) {
+                nameInput.addEventListener('input', (e) => {
+                    state.savedAccName = e.target.value;
+                    saveGame();
+                });
+            }
+            if (numInput) {
+                numInput.addEventListener('input', (e) => {
+                    state.savedAccNumber = e.target.value;
+                    saveGame();
+                });
+            }
+        }
+
+        function saveGame(silent = false) {
+            try {
+                state.savedMethod = selectedMethod;
+                localStorage.setItem('tapcuan_save_v1', JSON.stringify(state));
+
+                const statusEl = document.getElementById('autosave-status');
+                if (statusEl && !silent) {
+                    statusEl.textContent = 'Menyimpan...';
+                    statusEl.className = 'text-sm font-bold text-yellow-400';
+                    clearTimeout(autoSaveTimer);
+                    autoSaveTimer = setTimeout(() => {
+                        statusEl.textContent = 'Tersimpan ✓';
+                        statusEl.className = 'text-sm font-bold text-emerald-400';
+                    }, 500);
+                }
+            } catch (e) {
+                console.error('Gagal menyimpan data:', e);
+            }
+        }
+
+        function loadGame() {
+            try {
+                const saved = localStorage.getItem('tapcuan_save_v1');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    state = { ...state, ...parsed };
+
+                    // Pulihkan data form penarikan yang tersimpan
+                    if (state.savedAccName) {
+                        document.getElementById('acc-name').value = state.savedAccName;
+                    }
+                    if (state.savedAccNumber) {
+                        document.getElementById('acc-number').value = state.savedAccNumber;
+                    }
+                    if (state.savedMethod) {
+                        selectMethod(state.savedMethod, false);
+                    }
+                }
+            } catch (e) {
+                console.error('Gagal memuat data:', e);
+            }
+        }
+
+        // --- FORMATTER ---
+        function formatNumber(num) {
+            return Math.floor(num).toLocaleString('id-ID');
+        }
+
+        function formatRupiah(num, forceDecimals = false) {
+            const hasDecimals = num % 1 !== 0;
+            if (forceDecimals || hasDecimals || num >= 149000) {
+                return 'Rp ' + num.toLocaleString('id-ID', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+            }
+            return 'Rp ' + Math.floor(num).toLocaleString('id-ID');
+        }
+
+        function formatDuration(ms) {
+            const totalSeconds = Math.ceil(ms / 1000);
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        function getDailyCooldownRemaining() {
+            if (!state.lastDailyClaimTime) return 0;
+            const elapsed = Date.now() - state.lastDailyClaimTime;
+            return Math.max(0, COOLDOWN_24H - elapsed);
+        }
+
+        // --- LOGIKA PERHITUNGAN GAME ---
+        function getTargetXp() {
+            // Kebutuhan tap/XP meningkat seiring kenaikan level
+            return Math.floor(50 + (state.level - 1) * 25);
+        }
+
+        function getTapPower() {
+            // Kekuatan tap meningkat seiring level
+            return Math.max(1, Math.floor(state.level * 1.5));
+        }
+
+        function getAutoMinerReward() {
+            // Koin otomatis setiap 30 detik berdasarkan kekuatan tap / level
+            return Math.max(5, Math.floor(getTapPower() * 5));
+        }
+
+        function isAutoMinerUnlocked() {
+            return state.totalTaps >= AUTO_MINER_UNLOCK_TAPS;
+        }
+
+        function toggleAutoMiner() {
+            if (!isAutoMinerUnlocked()) {
+                const sisa = AUTO_MINER_UNLOCK_TAPS - state.totalTaps;
+                showToast(`🔒 Auto Miner terbuka setelah ${sisa} ketukan lagi!`, 'warning');
+                return;
+            }
+
+            state.autoMinerActive = !state.autoMinerActive;
+            if (state.autoMinerActive) {
+                minerCountdownSec = 30;
+                showToast('⛏️ Auto Miner diaktifkan! Koin masuk otomatis tiap 30 detik.', 'success');
+            } else {
+                showToast('⏸️ Auto Miner dinonaktifkan.', 'info');
+            }
+
+            saveGame();
+            renderAutoMiner();
+        }
+
+        function setupAutoMinerLoop() {
+            setInterval(() => {
+                if (!isAutoMinerUnlocked()) {
+                    state.autoMinerActive = false;
+                    renderAutoMiner();
+                    return;
+                }
+
+                if (!state.autoMinerActive) {
+                    renderAutoMiner();
+                    return;
+                }
+
+                minerCountdownSec -= 1;
+                if (minerCountdownSec <= 0) {
+                    const earned = getAutoMinerReward();
+                    state.coins += earned;
+                    minerCountdownSec = 30;
+                    showToast(`⛏️ Auto Miner: +${formatNumber(earned)} Koin masuk!`, 'success');
+                    saveGame();
+                    renderHeader();
+                }
+
+                renderAutoMiner();
+            }, 1000);
+        }
+
+        function renderAutoMiner() {
+            const badge = document.getElementById('miner-status-badge');
+            const desc = document.getElementById('miner-desc');
+            const btn = document.getElementById('toggle-miner-btn');
+            if (!badge || !desc || !btn) return;
+
+            const reward = getAutoMinerReward();
+
+            if (!isAutoMinerUnlocked()) {
+                const currentTaps = Math.min(state.totalTaps, AUTO_MINER_UNLOCK_TAPS);
+                badge.textContent = 'Terkunci';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-700 text-slate-300';
+                desc.textContent = `Butuh ${AUTO_MINER_UNLOCK_TAPS} tap untuk membuka • +${formatNumber(reward)} koin/30d`;
+                btn.textContent = `${currentTaps}/${AUTO_MINER_UNLOCK_TAPS} Tap`;
+                btn.className = 'bg-slate-700 text-slate-400 text-xs font-extrabold px-3.5 py-2 rounded-xl transition shrink-0 cursor-not-allowed';
+                return;
+            }
+
+            if (state.autoMinerActive) {
+                badge.textContent = `Aktif (${minerCountdownSec}d)`;
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                desc.textContent = `+${formatNumber(reward)} koin otomatis dalam ${minerCountdownSec} detik`;
+                btn.textContent = 'Matikan';
+                btn.className = 'bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-xl transition shrink-0';
+            } else {
+                badge.textContent = 'Siap (Nonaktif)';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
+                desc.textContent = `Klik aktifkan untuk dapat +${formatNumber(reward)} koin / 30 detik`;
+                btn.textContent = 'Aktifkan';
+                btn.className = 'bg-indigo-500 hover:bg-indigo-400 active:scale-95 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl transition shrink-0';
+            }
+        }
+
+        // --- BONUS PERTAMA KALI ---
+        function claimWelcomeBonus() {
+            if (state.welcomeClaimed) return;
+            state.welcomeClaimed = true;
+            state.cash += 50000;
+            state.coins += 50;
+            document.getElementById('welcome-modal').classList.add('hidden');
+            showToast('🎉 Bonus pengguna baru Rp 50.000 & 50 Koin berhasil diklaim!', 'success');
+            saveGame();
+            renderAll();
+        }
+
+        // --- MEKANIK TAP KOIN ---
+        function setupTapListener() {
+            const btn = document.getElementById('tap-button');
+            
+            const handleTap = (e) => {
+                e.preventDefault();
+                const power = getTapPower();
+                state.coins += power;
+                state.totalTaps += 1;
+
+                if (state.level < 100) {
+                    state.xp += 1;
+                    const target = getTargetXp();
+                    if (state.xp >= target) {
+                        state.xp -= target;
+                        state.level += 1;
+                        showToast(`⭐ Naik ke Level ${state.level}! Kekuatan tap meningkat!`, 'info');
+                    }
+                }
+
+                // Efek teks melayang
+                let clientX, clientY;
+                if (e.touches && e.touches.length > 0) {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                }
+                spawnFloatingText(clientX, clientY, `+${power}`);
+
+                saveGame();
+                renderHeader();
+                renderStats();
+                renderAutoMiner();
+            };
+
+            btn.addEventListener('touchstart', handleTap, { passive: false });
+            btn.addEventListener('mousedown', (e) => {
+                if ('ontouchstart' in window) return;
+                handleTap(e);
+            });
+        }
+
+        function spawnFloatingText(x, y, text) {
+            const el = document.createElement('div');
+            el.className = 'floating-text text-xl';
+            el.textContent = text;
+            const offsetX = (Math.random() - 0.5) * 40;
+            el.style.left = `${x + offsetX - 15}px`;
+            el.style.top = `${y - 20}px`;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 750);
+        }
+
+        // --- KONVERSI KOIN KE UANG KERTAS ---
+        function convertCoins() {
+            if (state.coins < 10) {
+                showToast('⚠️ Minimal 10 Koin untuk melakukan konversi!', 'warning');
+                return;
+            }
+
+            const coinsToConvert = state.coins;
+            let cashEarned = 0;
+
+            if (state.cash >= 149999) {
+                // Setelah menyentuh 149.999, hasil konversi dikomakan sangat kecil (+0,01 per konversi)
+                cashEarned = 0.01;
+            } else if (state.cash >= 149000) {
+                // Antara 149.000 - 149.999, pendapatan mulai dikomakan
+                const rawEarned = coinsToConvert * 0.005;
+                cashEarned = Math.max(0.01, Math.round(rawEarned * 100) / 100);
+                if (state.cash + cashEarned > 149999.01) {
+                    cashEarned = Number((149999.01 - state.cash).toFixed(2));
+                }
+            } else {
+                // Perlambatan bertahap sebelum 149.000
+                let rate = 1.0;
+                if (state.cash >= 145000) {
+                    rate = 0.08;
+                } else if (state.cash >= 135000) {
+                    rate = 0.25;
+                } else if (state.cash >= 120000) {
+                    rate = 0.5;
+                }
+                cashEarned = Math.max(1, Math.floor(coinsToConvert * rate));
+                if (state.cash + cashEarned > 149000) {
+                    cashEarned = 149000 - state.cash;
+                }
+            }
+
+            state.coins = 0;
+            state.cash = Number((state.cash + cashEarned).toFixed(2));
+
+            showToast(`💱 Berhasil menukar ${formatNumber(coinsToConvert)} Koin menjadi ${formatRupiah(cashEarned, cashEarned < 1)}!`, 'success');
+            saveGame();
+            renderAll();
+        }
+
+        // --- TUGAS HARIAN: LOGIN 5 HARI ---
+        function renderDailyLogin() {
+            const grid = document.getElementById('daily-login-grid');
+            const badge = document.getElementById('daily-cooldown-badge');
+            grid.innerHTML = '';
+
+            const isMicroMode = state.cash >= 149000;
+            const remainingCooldown = getDailyCooldownRemaining();
+            const isCooldownActive = remainingCooldown > 0;
+
+            if (state.claimedDays.length >= 5) {
+                badge.textContent = 'Semua Selesai';
+                badge.className = 'text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-bold';
+            } else if (isCooldownActive) {
+                badge.textContent = `Tunggu ${formatDuration(remainingCooldown)}`;
+                badge.className = 'text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-bold';
+            } else {
+                badge.textContent = 'Siap Diklaim!';
+                badge.className = 'text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold';
+            }
+
+            DAILY_REWARDS.forEach(item => {
+                const isClaimed = state.claimedDays.includes(item.day);
+                const isCurrent = item.day === state.loginDay && !isClaimed;
+
+                let cardStyle = 'bg-slate-900/90 border-slate-700 opacity-60';
+                let btnText = 'Terkunci';
+
+                if (isClaimed) {
+                    cardStyle = 'bg-emerald-950/50 border-emerald-500/40 opacity-80';
+                    btnText = 'Selesai';
+                } else if (isCurrent && !isCooldownActive) {
+                    cardStyle = 'bg-gradient-to-b from-yellow-500/20 to-amber-600/20 border-yellow-400 cursor-pointer hover:scale-105 shadow-md shadow-yellow-500/10';
+                    btnText = 'Klaim';
+                } else if (isCurrent && isCooldownActive) {
+                    cardStyle = 'bg-slate-900/90 border-amber-500/40 opacity-75 cursor-not-allowed';
+                    btnText = '24 Jam';
+                }
+
+                // Tampilan hadiah otomatis dikomakan jika saldo sudah >= 149.000
+                const displayReward = isMicroMode ? `Rp 0,0${item.day}` : item.display;
+
+                const div = document.createElement('div');
+                div.className = `border rounded-xl p-2 flex flex-col items-center justify-between text-center transition ${cardStyle}`;
+                if (isCurrent) {
+                    div.onclick = () => claimDailyLogin(item);
+                }
+
+                div.innerHTML = `
+                    <span class="text-[10px] font-bold text-slate-300">${item.label}</span>
+                    <span class="text-xl my-1">${isClaimed ? '✅' : item.icon}</span>
+                    <span class="text-[9px] font-extrabold text-yellow-300 leading-tight">${displayReward}</span>
+                    <span class="mt-1.5 text-[9px] px-1.5 py-0.5 rounded font-bold ${isCurrent && !isCooldownActive ? 'bg-yellow-400 text-slate-950' : 'bg-slate-800 text-slate-400'}">${btnText}</span>
+                `;
+                grid.appendChild(div);
+            });
+        }
+
+        function claimDailyLogin(item) {
+            if (state.claimedDays.includes(item.day) || item.day !== state.loginDay) return;
+
+            const remaining = getDailyCooldownRemaining();
+            if (remaining > 0) {
+                showToast(`⏳ Tunggu ${formatDuration(remaining)} lagi untuk klaim berikutnya!`, 'warning');
+                return;
+            }
+
+            state.claimedDays.push(item.day);
+            state.lastDailyClaimTime = Date.now();
+            if (state.loginDay < 5) {
+                state.loginDay += 1;
+            }
+
+            // Jika saldo >= 149.000, reward login harian langsung dikomakan menjadi sen
+            if (state.cash >= 149000) {
+                const microReward = Number((0.01 * item.day).toFixed(2));
+                state.cash = Number((state.cash + microReward).toFixed(2));
+                showToast(`🎉 Login Hari ${item.day}: Dapat ${formatRupiah(microReward, true)}!`, 'success');
+            } else if (item.type === 'cash') {
+                state.cash = Number((state.cash + item.amount).toFixed(2));
+                showToast(`🎉 Login Hari ${item.day}: Dapat ${formatRupiah(item.amount)}!`, 'success');
+            } else {
+                state.coins += item.amount;
+                if (item.trick) {
+                    showToast(`🎁 Selamat! Kamu mendapatkan ${formatNumber(item.amount)} Koin dari kotak misteri!`, 'success');
+                } else {
+                    showToast(`🎉 Login Hari ${item.day}: Dapat ${formatNumber(item.amount)} Koin!`, 'success');
+                }
+            }
+
+            saveGame();
+            renderAll();
+        }
+
+        // --- TUGAS HARIAN: NONTON IKLAN ---
+        function watchAd() {
+            if (isAdPlaying) return;
+            if (state.adsWatched >= 20) {
+                showToast('⚠️ Batas harian 20 iklan telah tercapai!', 'warning');
+                return;
+            }
+
+            isAdPlaying = true;
+            const modal = document.getElementById('ad-modal');
+            const bar = document.getElementById('ad-progress-bar');
+            const timerText = document.getElementById('ad-timer-text');
+
+            const isMicroMode = state.cash >= 149000;
+            const modalDesc = modal.querySelector('p.text-xs');
+            if (modalDesc) {
+                modalDesc.textContent = isMicroMode
+                    ? 'Iklan sedang diputar. Tunggu sebentar untuk klaim Rp 0,01.'
+                    : 'Iklan sedang diputar. Tunggu sebentar untuk klaim 3.210 koin.';
+            }
+
+            modal.classList.remove('hidden');
+            bar.style.width = '0%';
+
+            let elapsed = 0;
+            const duration = 3000;
+            const interval = 100;
+
+            const timer = setInterval(() => {
+                elapsed += interval;
+                const pct = Math.min(100, (elapsed / duration) * 100);
+                bar.style.width = `${pct}%`;
+                const secLeft = Math.max(0, Math.ceil((duration - elapsed) / 1000));
+                timerText.textContent = `${secLeft} detik tersisa...`;
+
+                if (elapsed >= duration) {
+                    clearInterval(timer);
+                    modal.classList.add('hidden');
+                    isAdPlaying = false;
+
+                    state.adsWatched += 1;
+                    if (state.cash >= 149000) {
+                        state.cash = Number((state.cash + 0.01).toFixed(2));
+                        showToast('🎬 Iklan selesai! +Rp 0,01 ditambahkan!', 'success');
+                    } else {
+                        state.coins += 3210;
+                        showToast('🎬 Iklan selesai! +3.210 Koin ditambahkan!', 'success');
+                    }
+                    saveGame();
+                    renderAll();
+                }
+            }, interval);
+        }
+
+        // --- MISI PENCAPAIAN LEVEL ---
+        function renderLevelMissions() {
+            const container = document.getElementById('level-missions-list');
+            container.innerHTML = '';
+
+            LEVEL_MISSIONS.forEach(m => {
+                const isClaimed = state.claimedMissions.includes(m.id);
+                const isUnlocked = state.level >= m.targetLevel;
+
+                let btnHtml = '';
+                if (isClaimed) {
+                    btnHtml = `<span class="text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 rounded-xl">Diklaim ✓</span>`;
+                } else if (isUnlocked) {
+                    btnHtml = `<button onclick="claimLevelMission('${m.id}')" class="bg-yellow-400 hover:bg-yellow-300 active:scale-95 text-slate-950 text-xs font-black px-3.5 py-2 rounded-xl transition">Klaim</button>`;
+                } else {
+                    btnHtml = `<span class="text-xs font-bold text-slate-500 bg-slate-900 border border-slate-700 px-3 py-2 rounded-xl">Lvl ${state.level}/${m.targetLevel}</span>`;
+                }
+
+                const div = document.createElement('div');
+                div.className = 'bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 flex items-center justify-between';
+                div.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-xl">
+                            🏆
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-bold text-white">${m.title}</h4>
+                            <p class="text-xs text-yellow-400 font-semibold">+${formatNumber(m.reward)} Koin</p>
+                        </div>
+                    </div>
+                    ${btnHtml}
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function claimLevelMission(id) {
+            const mission = LEVEL_MISSIONS.find(m => m.id === id);
+            if (!mission || state.claimedMissions.includes(id) || state.level < mission.targetLevel) return;
+
+            state.claimedMissions.push(id);
+            state.coins += mission.reward;
+            showToast(`🏆 Misi ${mission.title} selesai! +${formatNumber(mission.reward)} Koin!`, 'success');
+            saveGame();
+            renderAll();
+        }
+
+        // --- PENARIKAN TUNAI ---
+        function selectMethod(method, shouldSave = true) {
+            selectedMethod = method;
+            document.querySelectorAll('.method-btn').forEach(btn => {
+                btn.className = 'method-btn border-2 border-slate-700 bg-slate-900/60 p-3 rounded-xl flex items-center justify-center gap-2 font-extrabold text-slate-400 transition';
+            });
+            const activeBtn = document.getElementById(`method-${method}`);
+            if (method === 'DANA') {
+                activeBtn.className = 'method-btn border-2 border-sky-500 bg-sky-500/20 p-3 rounded-xl flex items-center justify-center gap-2 font-extrabold text-sky-400 transition';
+            } else {
+                activeBtn.className = 'method-btn border-2 border-purple-500 bg-purple-500/20 p-3 rounded-xl flex items-center justify-center gap-2 font-extrabold text-purple-400 transition';
+            }
+            if (shouldSave) saveGame();
+        }
+
+        function selectAmount(amount) {
+            selectedAmount = amount;
+            document.querySelectorAll('.amt-btn').forEach(btn => {
+                btn.className = 'amt-btn border-2 border-slate-700 bg-slate-900/60 py-2.5 rounded-xl font-extrabold text-xs text-slate-400 transition';
+            });
+            const activeBtn = document.getElementById(`amt-${amount}`);
+            activeBtn.className = 'amt-btn border-2 border-emerald-500 bg-emerald-500/20 py-2.5 rounded-xl font-extrabold text-xs text-emerald-300 transition';
+        }
+
+        function processWithdraw() {
+            const name = document.getElementById('acc-name').value.trim();
+            const number = document.getElementById('acc-number').value.trim();
+
+            if (!name || !number) {
+                showToast('⚠️ Harap lengkapi Nama dan Nomor Akun tujuan!', 'warning');
+                return;
+            }
+
+            if (number.length < 9) {
+                showToast('⚠️ Nomor akun / HP tidak valid!', 'warning');
+                return;
+            }
+
+            if (state.cash < selectedAmount) {
+                showToast(`⚠️ Saldo tidak cukup! Butuh ${formatRupiah(selectedAmount)}.`, 'warning');
+                return;
+            }
+
+            state.cash -= selectedAmount;
+            const record = {
+                method: selectedMethod,
+                name: name,
+                number: number,
+                amount: selectedAmount,
+                date: new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }),
+                status: 'Diproses'
+            };
+            state.withdrawHistory.unshift(record);
+
+            showToast(`💸 Permintaan penarikan ${formatRupiah(selectedAmount)} ke ${selectedMethod} berhasil dikirim!`, 'success');
+            saveGame();
+            renderAll();
+        }
+
+        function renderWithdrawHistory() {
+            const container = document.getElementById('withdraw-history');
+            if (state.withdrawHistory.length === 0) {
+                container.innerHTML = `<p class="text-center py-2 italic">Belum ada riwayat penarikan.</p>`;
+                return;
+            }
+
+            container.innerHTML = state.withdrawHistory.map(item => `
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-3 flex items-center justify-between">
+                    <div>
+                        <p class="font-bold text-slate-200">${item.method} • ${item.number}</p>
+                        <p class="text-[10px] text-slate-400">${item.name} • ${item.date}</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-extrabold text-emerald-400">${formatRupiah(item.amount)}</p>
+                        <span class="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-bold">${item.status}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- NAVIGASI TAB ---
+        function switchTab(tabName) {
+            ['play', 'tasks', 'withdraw'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                const nav = document.getElementById(`nav-${t}`);
+                nav.classList.remove('text-yellow-400', 'bg-slate-700/50');
+                nav.classList.add('text-slate-400');
+            });
+
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            const activeNav = document.getElementById(`nav-${tabName}`);
+            activeNav.classList.remove('text-slate-400');
+            activeNav.classList.add('text-yellow-400', 'bg-slate-700/50');
+        }
+
+        // --- RENDER UI ---
+        function renderHeader() {
+            document.getElementById('coin-display').textContent = formatNumber(state.coins);
+            document.getElementById('cash-display').textContent = formatRupiah(state.cash);
+            document.getElementById('level-display').textContent = state.level;
+            document.getElementById('tap-power-display').textContent = formatNumber(getTapPower());
+
+            const target = getTargetXp();
+            const pct = state.level >= 100 ? 100 : Math.min(100, (state.xp / target) * 100);
+            document.getElementById('xp-bar').style.width = `${pct}%`;
+            document.getElementById('xp-current').textContent = state.level >= 100 ? 'MAX' : state.xp;
+            document.getElementById('xp-target').textContent = state.level >= 100 ? 'MAX' : target;
+        }
+
+        function renderStats() {
+            document.getElementById('total-taps-display').textContent = formatNumber(state.totalTaps);
+        }
+
+        function renderAll() {
+            renderHeader();
+            renderStats();
+            renderAutoMiner();
+            renderDailyLogin();
+            renderLevelMissions();
+            renderWithdrawHistory();
+
+            document.getElementById('ad-count-display').textContent = state.adsWatched;
+            document.getElementById('withdraw-balance-display').textContent = formatRupiah(state.cash);
+
+            // Ubah tampilan teks reward iklan jika saldo >= 149.000
+            const adRewardLabel = document.querySelector('#tab-tasks p.text-yellow-400');
+            if (adRewardLabel) {
+                adRewardLabel.textContent = state.cash >= 149000 ? '+Rp 0,01 / iklan' : '+3.210 Koin / iklan';
+            }
+
+            const watchAdBtn = document.getElementById('watch-ad-btn');
+            if (state.adsWatched >= 20) {
+                watchAdBtn.textContent = 'Selesai';
+                watchAdBtn.className = 'bg-slate-700 text-slate-400 text-xs font-bold px-3.5 py-2.5 rounded-xl cursor-not-allowed shrink-0';
+            } else {
+                watchAdBtn.textContent = 'Tonton';
+                watchAdBtn.className = 'bg-purple-600 hover:bg-purple-500 active:scale-95 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl transition shrink-0';
+            }
+
+            // Cek badge notifikasi tugas
+            const hasDaily = !state.claimedDays.includes(state.loginDay) && getDailyCooldownRemaining() === 0;
+            const hasMission = LEVEL_MISSIONS.some(m => state.level >= m.targetLevel && !state.claimedMissions.includes(m.id));
+            const badge = document.getElementById('task-badge');
+            if (hasDaily || hasMission) {
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // --- TOAST NOTIFIKASI ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            let colors = 'bg-slate-800 border-slate-600 text-white';
+            if (type === 'success') colors = 'bg-emerald-950/95 border-emerald-500 text-emerald-200';
+            if (type === 'warning') colors = 'bg-amber-950/95 border-amber-500 text-amber-200';
+            if (type === 'info') colors = 'bg-indigo-950/95 border-indigo-500 text-indigo-200';
+
+            toast.className = `${colors} border px-4 py-3 rounded-2xl shadow-xl text-xs font-bold text-center backdrop-blur-md transition-all duration-300 transform translate-y-0 opacity-100`;
+            toast.textContent = message;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+    </script>
+</body>
+</html>
